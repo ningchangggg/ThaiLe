@@ -44,9 +44,13 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
     <div class="note" style="margin-top:10px">➍ 本月累積業績由系統自動加總，不用填</div>
   </div>
   <div class="card">
-    <label>備註：賒帳</label>
+    <label>賒帳</label>
     <div id="debts"></div>
     <button class="add" id="addDebt" type="button">＋ 新增一筆賒帳</button>
+  </div>
+  <div class="card">
+    <label for="memo">備註</label>
+    <textarea id="memo" rows="3" placeholder="例：今天包場、冷氣維修、早收…（沒有可不填）" style="width:100%;box-sizing:border-box;border:1px solid #ddd;border-radius:12px;padding:12px;font-size:16px;font-family:inherit;resize:vertical"></textarea>
   </div>
 </main>
 <div class="submit"><button id="go" disabled>送出</button></div>
@@ -82,7 +86,7 @@ $("go").onclick = async () => {
   if (need.length) { alert("請填：營業額、現金結餘、來客數"); return; }
   const debts = [...document.querySelectorAll(".debt")].map(r => { const i = r.querySelectorAll("input"); return {who:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.who || x.amt);
   const body = {idToken, name: profile.displayName, date: $("date").value, sales: $("sales").value, cashLeft: $("cashLeft").value,
-    guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts};
+    guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts, memo: $("memo").value.trim()};
   if (!confirm(`確定送出 ${body.date.slice(5).replace("-","/")} 的回報？\n營業額 ${fmt(n(body.sales))}、來客 ${n(body.guests)} 桌`)) return;
   $("go").disabled = true; $("go").textContent = "送出中…";
   try {
