@@ -12,6 +12,7 @@ main{padding:14px 16px 120px;max-width:520px;margin:auto}
 label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}label:first-child{margin-top:0}
 .u{font-weight:400;color:var(--ink2);font-size:12px}
 input{width:100%;font-size:18px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;min-height:46px}
 input:focus{outline:2px solid var(--accent);border-color:transparent}
 .row{display:flex;gap:8px}.row>div{flex:1}
 .sum{font-size:13px;color:var(--ink2);margin-top:6px}
@@ -30,16 +31,16 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
   <div class="card who"><img id="pic" alt="" hidden><div><div class="note">填寫者（LINE 名稱）</div><div id="name" style="font-weight:700;font-size:17px">讀取中…</div></div></div>
   <div class="card">
     <label>日期</label><input id="date" type="date">
-    <label>➊ 當日營業額 <span class="u">元</span></label><input id="sales" inputmode="numeric" placeholder="27369">
-    <label>➋ 現金結餘 <span class="u">元</span></label><input id="cashLeft" inputmode="numeric" placeholder="23644">
-    <label>➌ 來客數 <span class="u">桌</span></label><input id="guests" inputmode="numeric" placeholder="25">
+    <label>➊ 當日營業額 <span class="u">元</span></label><input id="sales" inputmode="numeric" placeholder="例：27369">
+    <label>➋ 現金結餘 <span class="u">元</span></label><input id="cashLeft" inputmode="numeric" placeholder="例：23644">
+    <label>➌ 來客數 <span class="u">桌</span></label><input id="guests" inputmode="numeric" placeholder="例：25">
   </div>
   <div class="card">
     <label>中信存</label>
-    <div class="row"><div><span class="u">現金</span><input id="ctbcCash" inputmode="numeric" placeholder="21800"></div>
-      <div><span class="u">轉帳</span><input id="ctbcTransfer" inputmode="numeric" placeholder="4160"></div></div>
+    <div class="row"><div><span class="u">現金</span><input id="ctbcCash" inputmode="numeric" placeholder="例：21800"></div>
+      <div><span class="u">轉帳</span><input id="ctbcTransfer" inputmode="numeric" placeholder="例：4160"></div></div>
     <div class="sum" id="ctbcSum">合計 0</div>
-    <label>錢袋剩 <span class="u">元</span></label><input id="bagLeft" inputmode="numeric" placeholder="2344">
+    <label>錢袋剩 <span class="u">元</span></label><input id="bagLeft" inputmode="numeric" placeholder="例：2344">
     <div class="note" style="margin-top:10px">➍ 本月累積業績由系統自動加總，不用填</div>
   </div>
   <div class="card">
@@ -64,13 +65,16 @@ function addDebt(){ const w = document.createElement("div"); w.className = "debt
   w.querySelector("button").onclick = () => w.remove(); $("debts").appendChild(w); }
 $("addDebt").onclick = addDebt;
 async function init(){
+  // 2026-12-17：不是在 LINE 裡打開時，liff.init 可能一直卡著 → 8 秒後提示
+  const t = setTimeout(() => { if ($("go").disabled) $("name").textContent = "讀不到 LINE 名稱：請在 LINE 聊天室裡點連結打開"; }, 8000);
+  if (!/Line\//i.test(navigator.userAgent)) $("name").textContent = "請在 LINE 裡打開（正在嘗試登入 LINE…）";
   try {
     await liff.init({liffId: LIFF_ID});
     if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
     profile = await liff.getProfile(); idToken = liff.getIDToken() || "";
     $("name").textContent = profile.displayName;
     if (profile.pictureUrl) { $("pic").src = profile.pictureUrl; $("pic").hidden = false; }
-    $("go").disabled = false;
+    $("go").disabled = false; clearTimeout(t);
   } catch (e) { $("name").textContent = "請從 LINE 裡打開這個連結（" + e.message + "）"; }
 }
 $("go").onclick = async () => {
