@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>泰樂每日營業回報</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--ink:#222;--ink2:#777;--line:#e6e6e6;--accent:#C0392B;--bg:#faf8f5}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--accent);color:#fff;padding:18px 18px 14px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;font-size:13px;opacity:.85}
+main{padding:14px 16px 120px;max-width:520px;margin:auto}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}label:first-child{margin-top:0}
+.u{font-weight:400;color:var(--ink2);font-size:12px}
+input{width:100%;font-size:18px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+input:focus{outline:2px solid var(--accent);border-color:transparent}
+.row{display:flex;gap:8px}.row>div{flex:1}
+.sum{font-size:13px;color:var(--ink2);margin-top:6px}
+.debt{display:flex;gap:8px;margin-bottom:8px}.debt input:first-child{flex:1.3}.debt input:nth-child(2){flex:1}
+.debt button{border:0;background:#eee;border-radius:8px;width:44px;font-size:18px}
+.add{width:100%;padding:10px;border:1px dashed #bbb;border-radius:8px;background:#fff;font-size:15px;color:var(--accent)}
+.who{display:flex;align-items:center;gap:10px}.who img{width:36px;height:36px;border-radius:50%}
+.submit{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+.submit button{width:100%;max-width:520px;display:block;margin:auto;padding:14px;font-size:18px;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:10px}
+.submit button:disabled{opacity:.5}
+.msg{text-align:center;padding:40px 20px;font-size:17px;line-height:1.7}
+.note{font-size:12px;color:var(--ink2)}
+</style></head><body>
+<header><h1>泰樂每日營業回報</h1><p>送出後會自動發到股東群；同一天重填以最後一次為準</p></header>
+<main id="app">
+  <div class="card who"><img id="pic" alt="" hidden><div><div class="note">填寫者（LINE 名稱）</div><div id="name" style="font-weight:700;font-size:17px">讀取中…</div></div></div>
+  <div class="card">
+    <label>日期</label><input id="date" type="date">
+    <label>➊ 當日營業額 <span class="u">元</span></label><input id="sales" inputmode="numeric" placeholder="27369">
+    <label>➋ 現金結餘 <span class="u">元</span></label><input id="cashLeft" inputmode="numeric" placeholder="23644">
+    <label>➌ 來客數 <span class="u">桌</span></label><input id="guests" inputmode="numeric" placeholder="25">
+  </div>
+  <div class="card">
+    <label>中信存</label>
+    <div class="row"><div><span class="u">現金</span><input id="ctbcCash" inputmode="numeric" placeholder="21800"></div>
+      <div><span class="u">轉帳</span><input id="ctbcTransfer" inputmode="numeric" placeholder="4160"></div></div>
+    <div class="sum" id="ctbcSum">合計 0</div>
+    <label>錢袋剩 <span class="u">元</span></label><input id="bagLeft" inputmode="numeric" placeholder="2344">
+    <div class="note" style="margin-top:10px">➍ 本月累積業績由系統自動加總，不用填</div>
+  </div>
+  <div class="card">
+    <label>備註：賒帳</label>
+    <div id="debts"></div>
+    <button class="add" id="addDebt" type="button">＋ 新增一筆賒帳</button>
+  </div>
+</main>
+<div class="submit"><button id="go" disabled>送出</button></div>
+<script>
+const LIFF_ID = "__LIFF_ID__";
+const API = "__API_URL__";
+const $ = id => document.getElementById(id);
+const n = v => Number(String(v||"").replace(/[^\d.-]/g,"")) || 0;
+const fmt = v => v.toLocaleString("en-US");
+let profile = {displayName:"", pictureUrl:""}, idToken = "";
+const d = new Date(Date.now() + 8*3600e3); $("date").value = d.toISOString().slice(0,10);
+function upd(){ $("ctbcSum").textContent = "合計 " + fmt(n($("ctbcCash").value) + n($("ctbcTransfer").value)); }
+["ctbcCash","ctbcTransfer"].forEach(k => $(k).addEventListener("input", upd));
+function addDebt(){ const w = document.createElement("div"); w.className = "debt";
+  w.innerHTML = '<input placeholder="人名"><input inputmode="numeric" placeholder="金額"><button type="button">✕</button>';
+  w.querySelector("button").onclick = () => w.remove(); $("debts").appendChild(w); }
+$("addDebt").onclick = addDebt;
+async function init(){
+  try {
+    await liff.init({liffId: LIFF_ID});
+    if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
+    profile = await liff.getProfile(); idToken = liff.getIDToken() || "";
+    $("name").textContent = profile.displayName;
+    if (profile.pictureUrl) { $("pic").src = profile.pictureUrl; $("pic").hidden = false; }
+    $("go").disabled = false;
+  } catch (e) { $("name").textContent = "請從 LINE 裡打開這個連結（" + e.message + "）"; }
+}
+$("go").onclick = async () => {
+  const need = ["sales","cashLeft","guests"].filter(k => !$(k).value.trim());
+  if (need.length) { alert("請填：營業額、現金結餘、來客數"); return; }
+  const debts = [...document.querySelectorAll(".debt")].map(r => { const i = r.querySelectorAll("input"); return {who:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.who || x.amt);
+  const body = {idToken, name: profile.displayName, date: $("date").value, sales: $("sales").value, cashLeft: $("cashLeft").value,
+    guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts};
+  if (!confirm(`確定送出 ${body.date.slice(5).replace("-","/")} 的回報？\n營業額 ${fmt(n(body.sales))}、來客 ${n(body.guests)} 桌`)) return;
+  $("go").disabled = true; $("go").textContent = "送出中…";
+  try {
+    const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || "送出失敗");
+    $("app").innerHTML = `<div class="card msg">✅ 已送出（第 ${j.version} 版）<br>${body.date.replaceAll("-","/")}　${j.name}<br>本月累積業績 ${fmt(j.cum)} 元<br><span class="note">幾分鐘內會發到股東群</span></div>`;
+    document.querySelector(".submit").remove();
+  } catch (e) { alert("送出失敗：" + e.message + "\n請再按一次送出"); $("go").disabled = false; $("go").textContent = "送出"; }
+};
+init();
+</script></body></html>
