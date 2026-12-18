@@ -25,12 +25,22 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
 .submit button:disabled{opacity:.5}
 .msg{text-align:center;padding:40px 20px;font-size:17px;line-height:1.7}
 .note{font-size:12px;color:var(--ink2)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{flex:1;min-width:30%;padding:12px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:15px;line-height:1.3;color:var(--ink)}
+.chip.on{border-color:var(--accent);background:#FDECEA;color:var(--accent);font-weight:700}
+.picked{margin-top:8px;font-size:15px;font-weight:700;color:var(--accent)}
+.todo{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}.todo.miss{border-color:var(--accent);background:#FFF6F5}
+.todo .t{display:flex;justify-content:space-between;font-size:15px;font-weight:600}.todo .s{font-size:12px;color:var(--ink2);margin:2px 0 8px}
+.seg{display:flex;gap:8px}.seg button{flex:1;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px;color:var(--ink)}
+.seg button.on.y{background:#2E9E44;border-color:#2E9E44;color:#fff;font-weight:700}.seg button.on.n{background:#777;border-color:#777;color:#fff;font-weight:700}
 </style></head><body>
 <header><h1>泰樂每日營業回報</h1><p>送出後會自動發到股東群；同一天重填以最後一次為準</p></header>
 <main id="app">
   <div class="card who"><img id="pic" alt="" hidden><div><div class="note">填寫者（LINE 名稱）</div><div id="name" style="font-weight:700;font-size:17px">讀取中…</div></div></div>
   <div class="card">
-    <label>日期</label><input id="date" type="date">
+    <label>營業日期 <span class="u">跨夜營業請選「開店那天」</span></label>
+    <div class="chips" id="dchips"></div>
+    <input id="date" type="date" style="margin-top:8px" aria-label="其他日期">
+    <div class="picked" id="picked">請選日期</div>
     <label>➊ 當日營業額 <span class="u">元</span></label><input id="sales" inputmode="numeric" placeholder="例：27369">
     <label>➋ 現金結餘 <span class="u">元</span></label><input id="cashLeft" inputmode="numeric" placeholder="例：23644">
     <label>➌ 來客數 <span class="u">桌</span></label><input id="guests" inputmode="numeric" placeholder="例：25">
@@ -43,8 +53,12 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
     <label>錢袋剩 <span class="u">元</span></label><input id="bagLeft" inputmode="numeric" placeholder="例：2344">
     <div class="note" style="margin-top:10px">➍ 本月累積業績由系統自動加總，不用填</div>
   </div>
+  <div class="card" id="todoCard" hidden>
+    <label>📌 待辦：未還的賒帳 <span class="u">每筆都要回報</span></label>
+    <div id="todos"></div>
+  </div>
   <div class="card">
-    <label>賒帳</label>
+    <label>今天新的賒帳</label>
     <div id="debts"></div>
     <button class="add" id="addDebt" type="button">＋ 新增一筆賒帳</button>
   </div>
@@ -61,7 +75,35 @@ const $ = id => document.getElementById(id);
 const n = v => Number(String(v||"").replace(/[^\d.-]/g,"")) || 0;
 const fmt = v => v.toLocaleString("en-US");
 let profile = {displayName:"", pictureUrl:""}, idToken = "";
-const d = new Date(Date.now() + 8*3600e3); $("date").value = d.toISOString().slice(0,10);
+// 2026-12-18 阿寧：跨夜營業 → 日期讓員工自己選（不預設），按鈕給昨天／今天／前天
+const WK = "日一二三四五六";
+const ymd = off => new Date(Date.now() + 8*3600e3 - off*864e5).toISOString().slice(0,10);
+const lab = v => { const t = new Date(v + "T00:00:00Z"); return `${t.getUTCMonth()+1}/${t.getUTCDate()}（${WK[t.getUTCDay()]}）`; };
+$("date").max = ymd(0);
+[["昨天",1],["今天",0],["前天",2]].forEach(([k,o]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip";
+  b.dataset.v = ymd(o); b.innerHTML = `${k}<br><b>${lab(ymd(o))}</b>`; b.onclick = () => setDate(b.dataset.v); $("dchips").appendChild(b); });
+function setDate(v){ $("date").value = v; document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c.dataset.v === v));
+  $("picked").textContent = v ? "營業日期：" + lab(v) : "請選日期"; }
+$("date").addEventListener("change", () => setDate($("date").value));
+// 未還賒帳待辦：每筆都要回報已還／還沒還
+const ans = {};
+function renderTodos(list){
+  $("todoCard").hidden = !list.length;
+  $("todos").innerHTML = "";
+  list.forEach(x => { const w = document.createElement("div"); w.className = "todo"; w.dataset.id = x.id;
+    w.innerHTML = `<div class="t"><span></span><span>$${fmt(x.amt)}</span></div><div class="s"></div>
+      <div class="seg"><button type="button" class="y">✅ 已還</button><button type="button" class="n">還沒還</button></div>`;
+    w.querySelector(".t span").textContent = x.who;
+    w.querySelector(".s").textContent = `${lab(x.date.replaceAll("/","-"))} 賒帳・${x.by} 登記`;
+    const [y, nn] = w.querySelectorAll(".seg button");
+    const pick = v => { ans[x.id] = v; y.classList.toggle("on", v); nn.classList.toggle("on", !v); w.classList.remove("miss"); };
+    y.onclick = () => pick(true); nn.onclick = () => pick(false);
+    $("todos").appendChild(w); });
+}
+async function loadTodos(){
+  try { const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({action:"debts", idToken})});
+    const j = await r.json(); if (j.ok) renderTodos(j.debts || []); } catch (e) {}
+}
 function upd(){ $("ctbcSum").textContent = "合計 " + fmt(n($("ctbcCash").value) + n($("ctbcTransfer").value)); }
 ["ctbcCash","ctbcTransfer"].forEach(k => $(k).addEventListener("input", upd));
 function addDebt(){ const w = document.createElement("div"); w.className = "debt";
@@ -79,15 +121,21 @@ async function init(){
     $("name").textContent = profile.displayName;
     if (profile.pictureUrl) { $("pic").src = profile.pictureUrl; $("pic").hidden = false; }
     $("go").disabled = false; clearTimeout(t);
+    loadTodos();
   } catch (e) { $("name").textContent = "請從 LINE 裡打開這個連結（" + e.message + "）"; }
 }
 $("go").onclick = async () => {
+  if (!$("date").value) { alert("請先選營業日期"); $("dchips").scrollIntoView({behavior:"smooth", block:"center"}); return; }
+  const miss = [...document.querySelectorAll(".todo")].filter(w => !(w.dataset.id in ans));
+  if (miss.length) { miss.forEach(w => w.classList.add("miss")); alert("待辦裡的賒帳，每筆都要回報「已還」或「還沒還」"); miss[0].scrollIntoView({behavior:"smooth", block:"center"}); return; }
   const need = ["sales","cashLeft","guests"].filter(k => !$(k).value.trim());
   if (need.length) { alert("請填：營業額、現金結餘、來客數"); return; }
   const debts = [...document.querySelectorAll(".debt")].map(r => { const i = r.querySelectorAll("input"); return {who:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.who || x.amt);
   const body = {idToken, name: profile.displayName, date: $("date").value, sales: $("sales").value, cashLeft: $("cashLeft").value,
-    guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts, memo: $("memo").value.trim()};
-  if (!confirm(`確定送出 ${body.date.slice(5).replace("-","/")} 的回報？\n營業額 ${fmt(n(body.sales))}、來客 ${n(body.guests)} 桌`)) return;
+    guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts, memo: $("memo").value.trim(),
+    repaid: Object.entries(ans).map(([id, paid]) => ({id, paid}))};
+  const nPaid = Object.values(ans).filter(Boolean).length;
+  if (!confirm(`確定送出【${lab(body.date)}】的回報？\n營業額 ${fmt(n(body.sales))}、來客 ${n(body.guests)} 桌` + (nPaid ? `\n賒帳已還 ${nPaid} 筆` : ""))) return;
   $("go").disabled = true; $("go").textContent = "送出中…";
   try {
     const r = await fetch(API, {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(body)});
