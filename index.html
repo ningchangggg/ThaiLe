@@ -46,6 +46,12 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
     <label>➌ 來客數 <span class="u">桌</span></label><input id="guests" inputmode="numeric" placeholder="例：25">
   </div>
   <div class="card">
+    <label>今天的支出 <span class="u">一項一行，沒有可不填</span></label>
+    <div id="exps"></div>
+    <button class="add" id="addExp" type="button">＋ 新增一筆支出</button>
+    <div class="sum" id="expSum"></div>
+  </div>
+  <div class="card">
     <label>中信存</label>
     <div class="row"><div><span class="u">現金</span><input id="ctbcCash" inputmode="numeric" placeholder="例：21800"></div>
       <div><span class="u">轉帳</span><input id="ctbcTransfer" inputmode="numeric" placeholder="例：4160"></div></div>
@@ -110,6 +116,13 @@ function addDebt(){ const w = document.createElement("div"); w.className = "debt
   w.innerHTML = '<input placeholder="人名"><input inputmode="numeric" placeholder="金額"><button type="button">✕</button>';
   w.querySelector("button").onclick = () => w.remove(); $("debts").appendChild(w); }
 $("addDebt").onclick = addDebt;
+// 2026-12-18 阿寧：支出（品項＋金額），一項一行
+function expSum(){ const t = [...document.querySelectorAll(".exp")].reduce((a, r) => a + n(r.querySelectorAll("input")[1].value), 0);
+  $("expSum").textContent = t ? "支出合計 " + fmt(t) : ""; }
+function addExp(){ const w = document.createElement("div"); w.className = "debt exp";
+  w.innerHTML = '<input placeholder="品項（例：叫貨、冰塊）"><input inputmode="numeric" placeholder="金額"><button type="button">✕</button>';
+  w.querySelector("button").onclick = () => { w.remove(); expSum(); }; w.addEventListener("input", expSum); $("exps").appendChild(w); }
+$("addExp").onclick = addExp;
 async function init(){
   // 2026-12-17：不是在 LINE 裡打開時，liff.init 可能一直卡著 → 8 秒後提示
   const t = setTimeout(() => { if ($("go").disabled) $("name").textContent = "讀不到 LINE 名稱：請在 LINE 聊天室裡點連結打開"; }, 8000);
@@ -130,10 +143,12 @@ $("go").onclick = async () => {
   if (miss.length) { miss.forEach(w => w.classList.add("miss")); alert("待辦裡的賒帳，每筆都要回報「已還」或「還沒還」"); miss[0].scrollIntoView({behavior:"smooth", block:"center"}); return; }
   const need = ["sales","cashLeft","guests"].filter(k => !$(k).value.trim());
   if (need.length) { alert("請填：營業額、現金結餘、來客數"); return; }
-  const debts = [...document.querySelectorAll(".debt")].map(r => { const i = r.querySelectorAll("input"); return {who:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.who || x.amt);
+  const exps = [...document.querySelectorAll(".exp")].map(r => { const i = r.querySelectorAll("input"); return {item:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.item || x.amt);
+  if (exps.some(x => !x.item || !x.amt)) { alert("支出每一筆都要有品項和金額"); return; }
+  const debts = [...document.querySelectorAll(".debt:not(.exp)")].map(r => { const i = r.querySelectorAll("input"); return {who:i[0].value.trim(), amt:i[1].value.trim()}; }).filter(x => x.who || x.amt);
   const body = {idToken, name: profile.displayName, date: $("date").value, sales: $("sales").value, cashLeft: $("cashLeft").value,
     guests: $("guests").value, ctbcCash: $("ctbcCash").value, ctbcTransfer: $("ctbcTransfer").value, bagLeft: $("bagLeft").value, debts, memo: $("memo").value.trim(),
-    repaid: Object.entries(ans).map(([id, paid]) => ({id, paid}))};
+    repaid: Object.entries(ans).map(([id, paid]) => ({id, paid})), expenses: exps};
   const nPaid = Object.values(ans).filter(Boolean).length;
   if (!confirm(`確定送出【${lab(body.date)}】的回報？\n營業額 ${fmt(n(body.sales))}、來客 ${n(body.guests)} 桌` + (nPaid ? `\n賒帳已還 ${nPaid} 筆` : ""))) return;
   $("go").disabled = true; $("go").textContent = "送出中…";
