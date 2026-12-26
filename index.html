@@ -59,11 +59,11 @@ input:focus{outline:2px solid var(--accent);border-color:transparent}
     <div class="sum" id="expSum"></div>
   </div>
   <div class="card">
-    <label>中信存</label>
+    <label>中信存 <span class="u">金額要打字，才能加總</span></label>
     <div class="row"><div><span class="u">現金</span><input id="ctbcCash" inputmode="numeric" placeholder="例：21800"></div>
       <div><span class="u">轉帳</span><input id="ctbcTransfer" inputmode="numeric" placeholder="例：4160"></div></div>
     <div class="sum" id="ctbcSum">合計 0</div>
-    <label>匯款照片 <span class="u" id="phHint">有存款或轉帳請附上，最多 4 張</span></label>
+    <label>匯款照片 <span class="u" id="phHint">金額和照片都要，最多 4 張</span></label>
     <div class="phs" id="phs"></div>
     <button class="add" id="addPh" type="button">📷 加照片</button>
     <input id="phFile" type="file" accept="image/*" multiple hidden>
@@ -125,7 +125,7 @@ function upd(){ $("ctbcSum").textContent = "合計 " + fmt(n($("ctbcCash").value
 ["ctbcCash","ctbcTransfer"].forEach(k => $(k).addEventListener("input", upd));
 // 2026-12-26 Jony：匯款照片。先縮成 1 MB 以內的 JPEG，按送出時才上傳
 const PHOTO_BASE = "https://thaile.new-chimei.com", PHOTO_MAX = 4;
-const PHOTO_REQUIRED = false;  // 測試期間選填；同步股東群時改 true＝中信存有金額就必附
+const PHOTO_REQUIRED = true;  // 2026-12-26 阿寧：金額打字＋照片兩個都要。改 false＝照片選填
 let photos = [], phBusy = 0;
 function renderPhotos(){ $("phs").innerHTML = ""; photos.forEach(p => { const w = document.createElement("div"); w.className = "ph";
     w.innerHTML = '<img alt="匯款照片"><button type="button" aria-label="移除照片">✕</button>'; w.querySelector("img").src = p.src;
@@ -151,7 +151,6 @@ async function uploadPhotos(date){ if (!photos.length) return;
     const j = await (await fetch(PHOTO_BASE + "/photo", {method:"POST", body: f})).json(); if (!j.ok) throw new Error("照片上傳：" + (j.error || "失敗")); p.url = j.url; }
   const j = await (await fetch(PHOTO_BASE + "/batch", {method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify({idToken, date, urls: photos.map(p => p.url)})})).json();
   if (!j.ok) throw new Error("照片登記：" + (j.error || "失敗")); }
-if (PHOTO_REQUIRED) $("phHint").textContent = "有存款或轉帳必附，最多 4 張";
 function addDebt(){ const w = document.createElement("div"); w.className = "debt";
   w.innerHTML = '<input placeholder="人名"><input inputmode="numeric" placeholder="金額"><button type="button">✕</button>';
   w.querySelector("button").onclick = () => w.remove(); $("debts").appendChild(w); }
@@ -203,6 +202,7 @@ $("go").onclick = async () => {
   const need = ["sales","cashLeft","guests"].filter(k => !$(k).value.trim());
   if (need.length) { alert("請填：營業額、現金結餘、來客數"); return; }
   if (phBusy) { alert("照片還在處理，請稍等"); return; }
+  if (photos.length && n($("ctbcCash").value) + n($("ctbcTransfer").value) <= 0) { alert("有附匯款照片，請把金額也打在中信存的「現金」或「轉帳」"); $("ctbcCash").scrollIntoView({behavior:"smooth", block:"center"}); return; }
   if (PHOTO_REQUIRED && n($("ctbcCash").value) + n($("ctbcTransfer").value) > 0 && !photos.length) { alert("中信存有金額，請附上匯款照片"); $("addPh").scrollIntoView({behavior:"smooth", block:"center"}); return; }
   const exps = [...document.querySelectorAll(".exp")].map(r => { const i = r.querySelectorAll("input"); return {item:i[0].value.trim(), amt:i[1].value.trim(), save: r.dataset.save === "1"}; }).filter(x => x.item || x.amt);
   if (exps.some(x => !x.item || !x.amt)) { alert("支出每一筆都要有品項和金額"); return; }
